@@ -8,6 +8,8 @@ from task._utils.model_client import DialModelClient
 from task._models.message import Message
 from task._models.role import Role
 
+# RUN: python -m task.text_to_image.task_tti
+
 class Size:
     """
     The size of the generated image.
@@ -36,22 +38,30 @@ class Quality:
     hd: str = "hd"
 
 async def _save_images(attachments: list[Attachment]):
-    # TODO:
     #  1. Create DIAL bucket client
     #  2. Iterate through Images from attachments, download them and then save here
     #  3. Print confirmation that image has been saved locally
-    raise NotImplementedError
+    async with DialBucketClient(API_KEY, DIAL_URL) as client:
+        for attachment in attachments:
+            if attachment.url:
+                response = await client.get_file(attachment.url)
+                with open(attachment.title + '.png' if attachment.title else "image.png", "wb") as f:
+                    f.write(response)
+                    print(f"Image '{attachment.title + '.png' if attachment.title else 'image.png'}' has been saved locally")
 
-
-def start() -> None:
-    # TODO:
+async def start() -> None:
     #  1. Create DialModelClient
     #  2. Generate image for "Sunny day on Bali"
     #  3. Get attachments from response and save generated message (use method `_save_images`)
     #  4. Try to configure the picture for output via `custom_fields` parameter.
     #    - Documentation: See `custom_fields`. https://dialx.ai/dial_api#operation/sendChatCompletionRequest
-    #  5. Test it with the 'imagegeneration@005' (Google image generation model)
-    raise NotImplementedError
+    #  5. Test it with the 'imagegeneration@005' (Google image generation model) # Note: this model is not available in the DIAL Core
+    client = DialModelClient(DIAL_CHAT_COMPLETIONS_ENDPOINT, "dall-e-3", API_KEY)
+    response = client.get_completion(messages=[Message(role=Role.USER, content="Sunny day on Bali")],
+                                     custom_fields={"configuration": {"style": Style.natural, "quality": Quality.hd, "size": Size.square}})
+    print(response)
+    attachments = response.custom_content.attachments if response.custom_content else []
+    await _save_images(attachments)
 
 
-start()
+asyncio.run(start())
