@@ -22,10 +22,15 @@ class DialBucketClient:
         if self._client:
             await self._client.aclose()
 
+    def _ensure_client(self) -> httpx.AsyncClient:
+        if self._client is None:
+            raise RuntimeError("Client not initialized; use 'async with DialBucketClient(...)'")
+        return self._client
 
     async def _get_bucket(self) -> str:
         if not self._bucket_id:
-            response = await self._client.get('/v1/bucket')
+            client = self._ensure_client()
+            response = await client.get('/v1/bucket')
             response.raise_for_status()
 
             bucket_json = response.json()
@@ -43,8 +48,8 @@ class DialBucketClient:
         self, name: str, mime_type: str, content: BytesIO
     ) -> Dict[str, Any]:
         path = await self._get_bucket()
-
-        response = await self._client.put(
+        client = self._ensure_client()
+        response = await client.put(
             f"/v1/files/{path}/{name}",
             files={name: (name, content, mime_type)},
         )
@@ -52,7 +57,8 @@ class DialBucketClient:
         return response.json()
 
     async def get_file(self, url: str) -> bytes:
-        response = await self._client.get(f"/v1/{url}")
+        client = self._ensure_client()
+        response = await client.get(f"/v1/{url}")
         response.raise_for_status()
         return response.content
 
